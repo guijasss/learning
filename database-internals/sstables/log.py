@@ -6,6 +6,7 @@ from pathlib import Path
 class Log:
     def __init__(self):
         self.DATA_DIR = Path(__file__).resolve().parent / "data"
+        self.WAL_DIR = self.DATA_DIR / "wal"
         self.__index: Dict[str, Tuple[Path, int]] = {}
         self.__active_segment_file: Path = self.__segment_path(0)
         self.TOMBSTONE_SYMBOL = "__TOMBSTONE__"
@@ -18,11 +19,11 @@ class Log:
 
 
     def __init_database(self):
-        self.DATA_DIR.mkdir(exist_ok=True)
+        self.WAL_DIR.mkdir(parents=True, exist_ok=True)
 
 
     def __segment_path(self, segment_id: int) -> Path:
-        return self.DATA_DIR / f"segment_{segment_id:08d}"
+        return self.WAL_DIR / f"segment_{segment_id:08d}"
 
 
     def __segment_id(self, segment_path: Path) -> int:
@@ -74,7 +75,7 @@ class Log:
 
 
     def drop(self) -> None:
-        for segment in self.DATA_DIR.glob("segment_*"):
+        for segment in self.WAL_DIR.glob("segment_*"):
             segment.unlink()
         self.__index.clear()
         self.__active_segment_file = self.__segment_path(0)
