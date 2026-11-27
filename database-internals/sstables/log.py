@@ -3,13 +3,13 @@ from os.path import getsize, isfile
 from pathlib import Path
 
 
-class HashKeyValueStore:
+class Log:
     def __init__(self):
         self.DATA_DIR = Path(__file__).resolve().parent / "data"
         self.__index: Dict[str, Tuple[Path, int]] = {}
         self.__active_segment_file: Path = self.__segment_path(0)
         self.TOMBSTONE_SYMBOL = "__TOMBSTONE__"
-        self.MAX_SEGMENT_SIZE = 64 # +- 1MB
+        self.MAX_SEGMENT_SIZE = 1024 * 1024 # +- 1MB
         self.__init_database()
 
     @property
@@ -78,17 +78,3 @@ class HashKeyValueStore:
             segment.unlink()
         self.__index.clear()
         self.__active_segment_file = self.__segment_path(0)
-
-db = HashKeyValueStore()
-
-db.drop()
-
-db.set("Ashe", "Freljord")
-db.set("Azir","Shurima")
-db.set("Pyke", "Bilgewater")
-db.set("Aurelion Sol","Mount Targon")
-db.set("Irelia", "Ionia")
-db.set("Irelia", "Noxus")
-
-
-print(db.get("Pyke"))
