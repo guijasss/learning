@@ -1,6 +1,9 @@
+from multiprocessing import Value
 from typing import Dict, Optional, Tuple
 from os.path import getsize, isfile
 from pathlib import Path
+
+from record import Record
 
 
 class Log:
@@ -9,7 +12,6 @@ class Log:
         self.WAL_DIR = self.DATA_DIR / "wal"
         self.__index: Dict[str, Tuple[Path, int]] = {}
         self.__active_segment_file: Path = self.__segment_path(0)
-        self.TOMBSTONE_SYMBOL = "__TOMBSTONE__"
         self.MAX_SEGMENT_SIZE = 1024 * 1024 # +- 1MB
         self.__init_database()
 
@@ -38,39 +40,61 @@ class Log:
         self.__active_segment_file = self.__segment_path(next_id)
 
 
-    def should_create_new_segment_file(self, value_to_write: str) -> bool:
-        return isfile(self.__active_segment_file) and getsize(self.__active_segment_file) + len(value_to_write.encode('utf-8')) > self.MAX_SEGMENT_SIZE
+    def __append(self, record: Record) -> int:
+        data = record.encode()
+
+        if self.__should_create_new_segment_file(data):
+            self.__increment_active_segment_file()
+
+        with open(self.__active_segment_file, "ab") as file:
+            offset = file.tell()
+            file.write(data)
+
+        self.__index.update({
+            record.key: (self.__active_segment_file, offset)
+        })
+
+        return offset
+
+
+    def __should_create_new_segment_file(self, data: bytes) -> bool:
+        return isfile(self.__active_segment_file) and getsize(self.__active_segment_file) + len(data) > self.MAX_SEGMENT_SIZE
 
 
     def set(self, key: str, value: str) -> None:
-        if self.should_create_new_segment_file(value):
-            self.__increment_active_segment_file()
-
-        file = open(self.__active_segment_file, "ab")
-        offset = file.tell()
-        file.write(f"{key},{value}\n".encode("utf-8"))
+        offset = self.__append(Record(
+            key=key,
+            value=value,
+            tombstone=False
+        ))
         self.__index.update({
             key: (self.__active_segment_file, offset)
         })
-        file.close()
 
-    def get(self, key: str) -> str:
+    def get(self, key: str) -> Record:
         segment_and_offset: Optional[Tuple[str, int]] = self.__index.get(key)
 
         if segment_and_offset is None:
            raise ValueError(f"Key {key} was not found in database!")
 
         segment, offset = segment_and_offset
-        file = open(segment, "rb")
-        file.seek(offset)
-        data = file.readline()
-        file.close()
 
-        return data.decode("utf-8").split(",")[1].rstrip("\n\n")
+        with open(segment, "rb") as file:
+            file.seek(offset)
+            data = Record.read(file)
+
+        if data is None:
+            raise ValueError("Something has gone wrong!")
+
+        return data
 
 
     def delete(self, key: str) -> None:
-        self.set(key, self.TOMBSTONE_SYMBOL)
+        self.__append(Record(
+            key=key,
+            value="",
+            tombstone=True
+        ))
         self.__index.pop(key)
 
 
