@@ -3,8 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from log import Log
-from record import Record
+from src.log import Log
+from src.record import Record
+from src.exceptions import KeyNotFoundException
 
 
 def make_log(tmp_dir: Path, max_segment_size: int = 1024 * 1024) -> Log:
@@ -12,7 +13,7 @@ def make_log(tmp_dir: Path, max_segment_size: int = 1024 * 1024) -> Log:
     log = Log()
     log.WAL_DIR = tmp_dir
     log.MAX_SEGMENT_SIZE = max_segment_size
-    log.drop()  # resets the active segment to tmp_dir/segment_00000000
+    log.drop()
     return log
 
 
@@ -50,7 +51,7 @@ class LogTest(unittest.TestCase):
         self.assertFalse(record.tombstone)
 
     def test_get_missing_key_raises(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(KeyNotFoundException):
             self.log.get("Teemo")
 
     def test_overwrite_returns_newest_value(self):
@@ -95,7 +96,7 @@ class LogTest(unittest.TestCase):
         self.log.set("Pyke", "Bilgewater")
         self.log.delete("Pyke")
 
-        with self.assertRaises(ValueError):
+        with self.assertRaises(KeyNotFoundException):
             self.log.get("Pyke")
 
     def test_delete_appends_tombstone_to_disk(self):
@@ -128,7 +129,7 @@ class LogTest(unittest.TestCase):
         # writes a tombstone. Change this test if you decide it should raise.
         self.log.delete("Teemo")
 
-        with self.assertRaises(ValueError):
+        with self.assertRaises(KeyNotFoundException):
             self.log.get("Teemo")
 
     # --- segments --------------------------------------------------------
@@ -161,7 +162,7 @@ class LogTest(unittest.TestCase):
             log.set(f"key{i}", f"value{i}")
         log.delete("Pyke")
 
-        with self.assertRaises(ValueError):
+        with self.assertRaises(KeyNotFoundException):
             log.get("Pyke")
         self.assertEqual(log.get("key0").value, "value0")
 
@@ -172,7 +173,7 @@ class LogTest(unittest.TestCase):
         self.log.drop()
 
         self.assertEqual(self.segments(), [])
-        with self.assertRaises(ValueError):
+        with self.assertRaises(KeyNotFoundException):
             self.log.get("Ashe")
 
     def test_set_after_drop_starts_at_first_segment(self):

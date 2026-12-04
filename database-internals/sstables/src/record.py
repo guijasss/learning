@@ -28,6 +28,10 @@ class Record:
         header = HEADER.pack(flag, len(key_bytes), len(value_bytes))
         return header + key_bytes + value_bytes
 
+    @property
+    def size(self):
+        return len(self.encode())
+
     @classmethod
     def decode(cls, buf: bytes, offset: int = 0) -> Tuple["Record", int]:
         """Decode the record that starts at `offset` inside `buf`.

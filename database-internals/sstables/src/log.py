@@ -1,9 +1,9 @@
-from multiprocessing import Value
 from typing import Dict, Optional, Tuple
 from os.path import getsize, isfile
 from pathlib import Path
 
-from record import Record
+from src.exceptions import KeyNotFoundException
+from src.record import Record
 
 
 class Log:
@@ -12,7 +12,7 @@ class Log:
         self.WAL_DIR = self.DATA_DIR / "wal"
         self.__index: Dict[str, Tuple[Path, int]] = {}
         self.__active_segment_file: Path = self.__segment_path(0)
-        self.MAX_SEGMENT_SIZE = 1024 * 1024 # +- 1MB
+        self.MAX_SEGMENT_SIZE: int = 1024 * 1024 # +- 1MB
         self.__init_database()
 
     @property
@@ -75,7 +75,7 @@ class Log:
         segment_and_offset: Optional[Tuple[str, int]] = self.__index.get(key)
 
         if segment_and_offset is None:
-           raise ValueError(f"Key {key} was not found in database!")
+           raise KeyNotFoundException(f"Key {key} was not found in database!")
 
         segment, offset = segment_and_offset
 
